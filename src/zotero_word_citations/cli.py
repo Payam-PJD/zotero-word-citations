@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import sys
 
+from . import __version__
 from .api import cite_document
 from .doi import DOI_FORMATS
 from .word import DEFAULT_STYLE_ID, WordError
@@ -18,6 +19,10 @@ def build_parser() -> argparse.ArgumentParser:
             "dois.txt, add missing Zotero records, and replace resolvable "
             "placeholders with active Zotero citation fields."
         ),
+    )
+    parser.add_argument(
+        "--version", action="version",
+        version=f"%(prog)s {__version__}\nPython: {sys.executable}",
     )
     parser.add_argument("input", type=Path, help="Source .docx file (never overwritten).")
     parser.add_argument("-o", "--output", type=Path, help="Output .docx path.")

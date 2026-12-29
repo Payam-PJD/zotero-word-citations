@@ -173,6 +173,35 @@ class WordPayloadTests(unittest.TestCase):
         self.assertEqual([], groups)
         self.assertEqual(1, len(warnings))
 
+    def test_position_map_boundaries_across_empty_chunks(self):
+        class Range:
+            def __init__(self, slots, start, end):
+                self.slots, self.Start, self.End = slots, start, end
+
+            @property
+            def Text(self):
+                return "".join(self.slots[self.Start:self.End])
+
+            @property
+            def Duplicate(self):
+                return Range(self.slots, self.Start, self.End)
+
+            def SetRange(self, start, end):
+                self.Start, self.End = start, end
+
+        # Multiple entirely hidden chunks before, inside, and after text,
+        # plus nonzero Word coordinates and partial final chunks.
+        slots = list("prefix") + [""] * 13 + list("ab") + [""] * 17 + list("cdef") + [""] * 11
+        source = Range(slots, 6, len(slots))
+        prefixes = {position: len("".join(slots[6:position])) for position in range(6, len(slots) + 1)}
+        for chunk_size in (1, 2, 4, 7, 16, 256):
+            mapper = _PositionMap(source, chunk_size=chunk_size)
+            self.assertTrue(mapper.consistent)
+            for index in range(len(mapper.text) + 1):
+                with self.subTest(chunk_size=chunk_size, index=index):
+                    self.assertEqual(max(p for p, n in prefixes.items() if n <= index), mapper.start_position(index))
+                    self.assertEqual(min(p for p, n in prefixes.items() if n >= index), mapper.end_position(index))
+
     def test_revision_view_is_pinned_and_restored(self):
         class Filter:
             Markup = 2

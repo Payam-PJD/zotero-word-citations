@@ -10,6 +10,7 @@ import time
 from typing import Callable, Iterable, Mapping, Sequence
 from uuid import uuid4
 
+from . import __version__
 from .doi import DoiGroup, normalize_doi
 from .word import (
     DEFAULT_STYLE_ID,
@@ -273,6 +274,7 @@ def cite_document(
         raise WordError("The DOI report path must differ from the input and output paths.")
 
     run_warnings: list[str] = []
+    emit(f"Zotero Word Citations {__version__} | Python: {sys.executable}")
     emit(f"[1/4] Scanning Word document: {source.name}")
     groups = scan_word_document(
         source,

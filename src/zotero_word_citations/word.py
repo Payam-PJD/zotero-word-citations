@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from copy import deepcopy
 from dataclasses import dataclass, replace
 import gc
@@ -71,7 +72,7 @@ class _PositionMap:
     """
 
     def __init__(self, com_range, chunk_size: int = POSITION_MAP_CHUNK) -> None:
-        self._source = com_range.Duplicate
+        self._probe = com_range.Duplicate
         self._start = int(com_range.Start)
         self._end = int(com_range.End)
         self.text = str(com_range.Text or "")
@@ -101,7 +102,7 @@ class _PositionMap:
         total = self._cumulative[low]
         if self._marks[low] == position:
             return total
-        probe = self._source.Duplicate
+        probe = self._probe
         probe.SetRange(self._marks[low], position)
         return total + len(str(probe.Text or ""))
 
@@ -110,7 +111,12 @@ class _PositionMap:
 
         if not 0 <= index <= len(self.text):
             raise IndexError(index)
-        low, high = self._start, self._end
+        # The cumulative counts are monotone, including plateaus for hidden
+        # content. Start at the last chunk whose displayed prefix is <= index,
+        # so a deletion spanning several chunks is skipped completely.
+        chunk = bisect_right(self._cumulative, index) - 1
+        low = self._marks[chunk]
+        high = self._marks[min(chunk + 1, len(self._marks) - 1)]
         while low < high:
             middle = (low + high + 1) // 2
             if self._displayed_before(middle) <= index:
@@ -124,7 +130,11 @@ class _PositionMap:
 
         if not 0 <= index <= len(self.text):
             raise IndexError(index)
-        low, high = self._start, self._end
+        # End boundaries use the first matching prefix, excluding any hidden
+        # content after the last visible character in the placeholder.
+        chunk = bisect_left(self._cumulative, index)
+        low = self._marks[max(0, chunk - 1)]
+        high = self._marks[chunk]
         while low < high:
             middle = (low + high) // 2
             if self._displayed_before(middle) >= index:
@@ -771,11 +781,16 @@ def convert_word_document(
                 if value[1].story_type == story_type
                 and value[1].story_index == story_index
             ]
+            # All overlap checks happen before any edit to this story. These
+            # envelopes are stable here; rereading every COM field for every
+            # placeholder costs thousands of calls on a long manuscript.
+            protected = _existing_zotero_field_ranges(story)
             for _, group, _, _, _ in story_prepared:
                 absolute_start = story_start + group.start
                 absolute_end = story_start + group.end
-                if _overlaps_existing_zotero_field(
-                    story, absolute_start, absolute_end
+                if any(
+                    absolute_start < field_end and absolute_end > field_start
+                    for field_start, field_end in protected
                 ):
                     raise WordError(
                         "A requested DOI replacement overlaps an existing Zotero "
