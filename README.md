@@ -42,6 +42,7 @@ Verify the installation:
 
 ```powershell
 py -m zotero_word_citations --help
+py -m zotero_word_citations --version
 zotero-word-cite --help
 ```
 
@@ -161,7 +162,23 @@ Install into the active notebook kernel if needed:
 %pip install --upgrade "git+https://github.com/Payam-PJD/zotero-word-citations.git"
 ```
 
-Restart the kernel after a first installation, then call the Python API:
+Restart the kernel after **every installation or upgrade**. A running kernel
+keeps the old modules (and any previously applied `zwc_fix` monkey patch) in
+memory even after pip replaces the files. Version 0.4.0 and later include the
+tracked-change and glued-DOI fixes; remove calls to `zwc_fix.apply()` from your
+notebook and use the package directly in a fresh kernel.
+
+Check the version and Python environment **inside that kernel**:
+
+```python
+import sys
+import zotero_word_citations
+print(zotero_word_citations.__version__)
+print(sys.executable)
+print(zotero_word_citations.__file__)
+```
+
+Then call the Python API:
 
 ```python
 from zotero_word_citations import cite_document
@@ -181,6 +198,28 @@ for item in result.doi_outcomes:
 
 Notebook progress messages are enabled by default. Set `verbose=False` for a
 quiet run, or pass `progress=my_callback` to route messages to a widget/logger.
+
+## Use with Claude
+
+[`skills/zotero-docx-citations`](skills/zotero-docx-citations) is a skill for
+Claude Code. Claude writes plain DOI placeholders while drafting a `.docx`, then
+runs one script that converts them all with this package, instead of writing
+field codes itself. The script can also search your Zotero library for DOIs and
+check, without changing anything, which paper each DOI belongs to.
+
+Install the package first, then copy the skill from a local clone:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item -Recurse -Force skills\zotero-docx-citations "$HOME\.claude\skills\"
+```
+
+Claude uses it when you ask for citations in a Word document. The script also
+works on its own:
+
+```powershell
+python skills\zotero-docx-citations\scripts\zcite.py --help
+```
 
 ## Use from a Word VBA shortcut
 
@@ -265,6 +304,27 @@ py -m unittest discover -s tests -v
 
 GitHub Actions repeats the unit tests on Python 3.10 through 3.13. See
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for Word-field verification guidance.
+
+For the desktop Word regression test, which creates disposable synthetic
+documents with tracked deletions, comments, hyperlinks, existing citations,
+Unicode text, and footer citations:
+
+```powershell
+$env:ZWC_TEST_WORD = "1"
+python -m unittest discover -s tests -p test_word_integration.py -v
+```
+
+The desktop test needs Word installed and does not write to your Zotero library.
+
+## If the offset error persists after upgrading
+
+`Word text offsets changed before insertion` is a safety check that stops a
+replacement from modifying unrelated text. Version 0.3.0 used text offsets that
+were incorrect for documents with tracked changes. Upgrade with the **same
+Python executable that runs the conversion**, then restart any notebook kernel.
+The converter now prints its version and executable at startup; compare those
+with `python -m zotero_word_citations --version`. The Windows `py` launcher,
+Anaconda's `python`, and a notebook kernel can use different installations.
 
 ## License
 
