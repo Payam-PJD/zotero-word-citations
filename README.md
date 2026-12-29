@@ -199,6 +199,28 @@ for item in result.doi_outcomes:
 Notebook progress messages are enabled by default. Set `verbose=False` for a
 quiet run, or pass `progress=my_callback` to route messages to a widget/logger.
 
+## Use with Claude
+
+[`skills/zotero-docx-citations`](skills/zotero-docx-citations) is a skill for
+Claude Code. Claude writes plain DOI placeholders while drafting a `.docx`, then
+runs one script that converts them all with this package, instead of writing
+field codes itself. The script can also search your Zotero library for DOIs and
+check, without changing anything, which paper each DOI belongs to.
+
+Install the package first, then copy the skill from a local clone:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item -Recurse -Force skills\zotero-docx-citations "$HOME\.claude\skills\"
+```
+
+Claude uses it when you ask for citations in a Word document. The script also
+works on its own:
+
+```powershell
+python skills\zotero-docx-citations\scripts\zcite.py --help
+```
+
 ## Use from a Word VBA shortcut
 
 The repository includes
